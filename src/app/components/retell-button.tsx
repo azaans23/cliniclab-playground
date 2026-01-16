@@ -9,6 +9,12 @@ export default function RetellButton() {
   const [sdk, setSdk] = useState<RetellWebClient | null>(null);
   const [audioPermission, setAudioPermission] = useState<boolean | null>(null);
 
+  // Function to reset button state to original
+  const resetButtonState = () => {
+    setInCall(false);
+    setIsConnecting(false);
+  };
+
   // Check audio permissions on component mount
   useEffect(() => {
     const checkAudioPermissions = async () => {
@@ -23,6 +29,33 @@ export default function RetellButton() {
     };
     checkAudioPermissions();
   }, []);
+
+  // Listen for call end events from Retell SDK
+  useEffect(() => {
+    if (!sdk) return;
+
+    // Set up event listeners for call end events
+    const handleCallEnded = () => {
+      console.log("Call ended from Retell SDK");
+      resetButtonState();
+    };
+
+    const handleError = (error: unknown) => {
+      console.error("Retell SDK error:", error);
+      resetButtonState();
+    };
+
+    // Retell SDK extends EventEmitter and emits "call_ended" when call ends
+    // This happens both when stopCall() is called and when server disconnects
+    sdk.on("call_ended", handleCallEnded);
+    sdk.on("error", handleError);
+
+    // Cleanup function to remove event listeners
+    return () => {
+      sdk.off("call_ended", handleCallEnded);
+      sdk.off("error", handleError);
+    };
+  }, [sdk]);
 
   const handleClick = async () => {
     try {
@@ -45,7 +78,7 @@ export default function RetellButton() {
         if (sdk) {
           sdk.stopCall();
         }
-        setInCall(false);
+        resetButtonState();
       }
     } catch (err) {
       console.error("Error handling call:", err);
